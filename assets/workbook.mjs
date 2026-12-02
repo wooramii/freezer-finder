@@ -8,13 +8,15 @@ function table(workbook,name,fields,required=false){
  return grid.filter(row=>row.some(v=>v!=null&&v!=='')).map(row=>Object.fromEntries(fields.map(([key,label])=>[key,header.includes(label)?row[header.indexOf(label)]??null:null])));
 }
 const bool=v=>v===true||['1','예','true'].includes(String(v).toLowerCase());
+function dateText(v){if(typeof v!=='number')return v;const d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:v;}
 export function parseWorkbook(bytes){
  const array=bytes instanceof Uint8Array?bytes:new Uint8Array(bytes);
  if(array.length>15*1024*1024)throw new Error('엑셀 파일은 15 MB 이하로 준비하세요.');
  if(array[0]===0xd0&&array[1]===0xcf)throw new Error('일반 XLSX가 아닌 암호화/보안 형식입니다. 이 파일은 웹에서 읽을 수 없습니다. 비암호화 XLSX 양식을 사용하세요.');
  const w=XLSX.read(array,{type:'array',cellDates:false,sheetRows:5010});
  const models=table(w,'모델',MODEL_FIELDS,true),prices=table(w,'가격',PRICE_FIELDS).map(p=>({...p,condition:({'신품':'new','중고':'used','리퍼':'refurb'})[p.condition]??p.condition,heatMode:({'기본':'base','살균포함':'withHeat','미확인':'unclear'})[p.heatMode]??p.heatMode,historical:bool(p.historical),soldOut:bool(p.soldOut)}));
- const fx=table(w,'환율',[['currency','통화'],['rate','1통화당원화'],['date','기준일'],['basis','기준'],['source','출처URL']]);
+ for(const m of models){m.checked=dateText(m.checked);m.pricePeriod=dateText(m.pricePeriod);}for(const p of prices)p.period=dateText(p.period);
+ const fx=table(w,'환율',[['currency','통화'],['rate','1통화당원화'],['date','기준일'],['basis','기준'],['source','출처URL']]).map(r=>({...r,date:dateText(r.date)}));
  if(!fx.length)throw new Error('환율 시트가 없습니다. 프로그램용 마스터 양식을 사용하세요.');
  const rates={};for(const r of fx){if(!/^[A-Z]{3}$/.test(r.currency)||!Number.isFinite(Number(r.rate))||Number(r.rate)<=0||rates[r.currency])throw new Error('환율 시트: 통화 중복 또는 잘못된 환율입니다.');rates[r.currency]=Number(r.rate);}
  if(rates.KRW!==1||!/^\d{4}-\d{2}-\d{2}$/.test(fx[0].date)||!/^https:\/\//.test(fx[0].source))throw new Error('환율 기준일(YYYY-MM-DD), 출처URL, KRW=1을 확인하세요.');

@@ -53,7 +53,7 @@ export function validateCatalog(input){
    m.spouts=absent(m.spouts)?(m.kind==='batch'?0:null):Number(m.spouts);
    if(![0,1,3].includes(m.spouts)||(m.kind==='soft'&&m.spouts===0)||(m.kind==='batch'&&m.spouts!==0))throw new Error('소프트 토출구수는 1 또는 3, 배치는 0으로 입력하세요.');
    if(m.batchMin!=null&&m.batchMax!=null&&m.batchMin>m.batchMax)throw new Error('배치 최소 투입량이 최대보다 큽니다.');
-   if(m.primaryPrice!=null&&!/^[A-Z]{3}$/.test(m.currency??''))throw new Error('가격이 있으면 통화(KRW/EUR/JPY/AUD/USD 등)가 필요합니다.');
+   if((m.primaryPrice!=null||m.heatPrice!=null)&&!/^[A-Z]{3}$/.test(m.currency??''))throw new Error('가격이 있으면 통화(KRW/EUR/JPY/AUD/USD 등)가 필요합니다.');
    for(const key of ['source','source2','priceUrl','heatPriceUrl'])m[key]=safeURL(m[key]);m.image=safeURL(m.image,{image:true});
    m.family=m.family||m.model;return m;
   }catch(e){errors.push(`${at}: ${e.message}`);return m;}
